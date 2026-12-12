@@ -7,37 +7,42 @@ spring:
   cloud:
     gateway:
       routes:
-        # /api/users/**       -> user-service
+        # Services Spring Boot : resolus via Eureka (lb:// = load-balanced)
         - id: user-service
-          uri: ${USER_SERVICE_URI:http://localhost:8083}
+          uri: lb://user-service
           predicates:
             - Path=/api/users/**
           filters:
             - StripPrefix=2
 
-        # /api/collections/** -> collection-service
         - id: collection-service
-          uri: ${COLLECTION_SERVICE_URI:http://localhost:8081}
+          uri: lb://collection-service
           predicates:
             - Path=/api/collections/**
           filters:
             - StripPrefix=2
 
-        # /api/rewards/**     -> rewards-service
         - id: rewards-service
-          uri: ${REWARDS_SERVICE_URI:http://localhost:8082}
+          uri: lb://rewards-service
           predicates:
             - Path=/api/rewards/**
           filters:
             - StripPrefix=2
 
-        # /api/analytics/**   -> analytics-service (Python)
+        # Service Python (non enregistre dans Eureka) : route statique
         - id: analytics-service
           uri: ${ANALYTICS_SERVICE_URI:http://localhost:8000}
           predicates:
             - Path=/api/analytics/**
           filters:
             - StripPrefix=2
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
 
 management:
   endpoints:

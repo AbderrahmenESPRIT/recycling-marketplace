@@ -1,17 +1,24 @@
-# Orchestration locale : API Gateway + 4 microservices metier.
-# Le Service Discovery / Config Server seront ajoutes apres la session 4.
+# Orchestration locale : Eureka + API Gateway + 4 microservices metier.
+# Ordre de demarrage : discovery -> services -> gateway (via depends_on).
 services:
+  discovery-service:
+    build: ./discovery-service
+    container_name: discovery-service
+    ports:
+      - "8761:8761"
+    networks:
+      - recycling-net
+
   gateway-service:
-    build: ./microservices/gateway-service
+    build: ./gateway-service
     container_name: gateway-service
     ports:
       - "8080:8080"
     environment:
-      - USER_SERVICE_URI=http://user-service:8083
-      - COLLECTION_SERVICE_URI=http://collection-service:8081
-      - REWARDS_SERVICE_URI=http://rewards-service:8082
+      - EUREKA_URI=http://discovery-service:8761/eureka/
       - ANALYTICS_SERVICE_URI=http://analytics-service:8000
     depends_on:
+      - discovery-service
       - user-service
       - collection-service
       - rewards-service
@@ -24,6 +31,10 @@ services:
     container_name: user-service
     ports:
       - "8083:8083"
+    environment:
+      - EUREKA_URI=http://discovery-service:8761/eureka/
+    depends_on:
+      - discovery-service
     networks:
       - recycling-net
 
@@ -32,6 +43,10 @@ services:
     container_name: collection-service
     ports:
       - "8081:8081"
+    environment:
+      - EUREKA_URI=http://discovery-service:8761/eureka/
+    depends_on:
+      - discovery-service
     networks:
       - recycling-net
 
@@ -40,6 +55,10 @@ services:
     container_name: rewards-service
     ports:
       - "8082:8082"
+    environment:
+      - EUREKA_URI=http://discovery-service:8761/eureka/
+    depends_on:
+      - discovery-service
     networks:
       - recycling-net
 

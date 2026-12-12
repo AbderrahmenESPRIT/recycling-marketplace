@@ -35,7 +35,11 @@ conformément aux exigences du cours (gateway, discovery, configuration, sécuri
 communication inter-services, conteneurs).
 
 ```
-                        ┌──────────────────────┐
+                 ┌───────────────────────────┐
+                 │  Eureka / Discovery :8761  │ ◀── tous les services s'enregistrent
+                 └─────────────▲─────────────┘
+                               │ (lb://)
+                        ┌──────┴───────────────┐
       Frontend  ─────▶  │  API Gateway  :8080  │  (Spring Cloud Gateway)
                         └──────────┬───────────┘
                                    │  /api/<service>/**
@@ -51,13 +55,14 @@ communication inter-services, conteneurs).
   profils       catalogue        récompense      calculs
 ```
 
-> **API Gateway** + **3 microservices Spring Boot** (Java) + **1 microservice Python** (FastAPI).
+> **Eureka (Discovery)** + **API Gateway** + **3 microservices Spring Boot** (Java) + **1 microservice Python** (FastAPI).
 
 ### Responsabilités des services
 
 | Service | Stack | Port | Responsabilité |
 |---|---|---|---|
-| **gateway-service** | Spring Cloud Gateway | `8080` | Point d'entrée unique, routage `/api/<service>/**` vers les microservices |
+| **discovery-service** | Eureka Server | `8761` | Annuaire des services (service discovery) |
+| **gateway-service** | Spring Cloud Gateway | `8080` | Point d'entrée unique, routage `/api/<service>/**` (via Eureka) |
 | **user-service** | Spring Boot (Java 17) | `8083` | Comptes et profils (foyers, entreprises, collecteurs, centres), auth |
 | **collection-service** | Spring Boot (Java 17) | `8081` | Catalogue de matériaux, réservation et suivi des collectes |
 | **rewards-service** | Spring Boot (Java 17) | `8082` | Attribution et solde des points de récompense |
@@ -75,13 +80,24 @@ de santé. Accessibles directement ou **via la gateway** :
 | `http://localhost:8082/hello` | `http://localhost:8080/api/rewards/hello` |
 | `http://localhost:8000/hello` | `http://localhost:8080/api/analytics/hello` |
 
-> ℹ️ Les composants d'infrastructure restants (**Service Discovery** / Eureka,
-> **Config Server**, **sécurité**) seront ajoutés après l'approbation du design en
-> session 4.
+### Documentation Swagger / OpenAPI
+
+| Service | Swagger UI |
+|---|---|
+| user-service | `http://localhost:8083/swagger-ui.html` |
+| collection-service | `http://localhost:8081/swagger-ui.html` |
+| rewards-service | `http://localhost:8082/swagger-ui.html` |
+| analytics-service (FastAPI) | `http://localhost:8000/docs` |
+
+- **Tableau de bord Eureka :** `http://localhost:8761`
+
+> ℹ️ Les composants d'infrastructure restants (**Config Server**, **sécurité**)
+> seront ajoutés après l'approbation du design en session 4.
 
 ## 4. Technologies choisies
 
-- **Backend :** API Gateway (Spring Cloud Gateway) + 3 microservices Spring Boot 3 (Java 17, Maven) + 1 service FastAPI (Python 3.12)
+- **Backend :** Eureka (Service Discovery) + API Gateway (Spring Cloud Gateway) + 3 microservices Spring Boot 3 (Java 17, Maven) + 1 service FastAPI (Python 3.12)
+- **Documentation API :** Swagger / OpenAPI (springdoc pour Spring Boot, intégré pour FastAPI)
 - **Frontend :** à confirmer (Angular / React) — voir `Frontend/`
 - **Communication :** REST (évolution possible vers messaging asynchrone)
 - **Conteneurisation :** Docker / Docker Compose
@@ -92,13 +108,14 @@ de santé. Accessibles directement ou **via la gateway** :
 ```
 recycling-marketplace/
 ├── Backend/
+│   ├── discovery-service/       # Eureka Server — service discovery (8761)
+│   ├── gateway-service/         # Spring Cloud Gateway — point d'entrée (8080)
 │   ├── microservices/
-│   │   ├── gateway-service/     # Spring Cloud Gateway — point d'entrée (8080)
 │   │   ├── user-service/        # Spring Boot — comptes & profils (8083)
 │   │   ├── collection-service/  # Spring Boot — collectes & catalogue (8081)
 │   │   ├── rewards-service/     # Spring Boot — points de récompense (8082)
 │   │   └── analytics-service/   # Python FastAPI — service avancé (8000)
-│   └── docker-compose.yml       # orchestration locale (gateway + 4 services)
+│   └── docker-compose.yml       # orchestration (Eureka + gateway + 4 services)
 ├── Frontend/                    # application cliente (à définir)
 ├── Documentation/
 │   ├── Presentation/            # support de la session 4
@@ -116,8 +133,11 @@ docker compose up --build
 
 ### Lancer un service individuellement
 ```bash
-# Services Spring Boot (dont la gateway)
-cd Backend/microservices/gateway-service    && mvn spring-boot:run
+# À lancer en premier : Eureka (discovery)
+cd Backend/discovery-service && mvn spring-boot:run
+
+# Puis la gateway et les services Spring Boot
+cd Backend/gateway-service                  && mvn spring-boot:run
 cd Backend/microservices/user-service       && mvn spring-boot:run
 cd Backend/microservices/collection-service && mvn spring-boot:run
 cd Backend/microservices/rewards-service    && mvn spring-boot:run
