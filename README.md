@@ -35,39 +35,53 @@ conformément aux exigences du cours (gateway, discovery, configuration, sécuri
 communication inter-services, conteneurs).
 
 ```
-                        ┌──────────────┐
-      Frontend  ─────▶  │  API Gateway │  (à ajouter)
-                        └──────┬───────┘
-                               │
-   ┌───────────────┬──────┴───────┬──────────────────┐
-   ▼               ▼              ▼                  ▼
+                        ┌──────────────────────┐
+      Frontend  ─────▶  │  API Gateway  :8080  │  (Spring Cloud Gateway)
+                        └──────────┬───────────┘
+                                   │  /api/<service>/**
+   ┌───────────────┬───────────────┼──────────────────┐
+   ▼               ▼               ▼                  ▼
 ┌──────────┐ ┌───────────────┐ ┌───────────┐ ┌──────────────────┐
 │ user-    │ │ collection-   │ │ rewards-  │ │ analytics-       │
 │ service  │ │ service       │ │ service   │ │ service (Python) │
+│ :8083    │ │ :8081         │ │ :8082     │ │ :8000            │
 │ (Spring) │ │ (Spring Boot) │ │ (Spring)  │ │ service avancé   │
 └──────────┘ └───────────────┘ └───────────┘ └──────────────────┘
   comptes &     collectes &      points de      statistiques &
   profils       catalogue        récompense      calculs
 ```
 
-> **3 microservices Spring Boot** (Java) + **1 microservice Python** (FastAPI).
+> **API Gateway** + **3 microservices Spring Boot** (Java) + **1 microservice Python** (FastAPI).
 
 ### Responsabilités des services
 
 | Service | Stack | Port | Responsabilité |
 |---|---|---|---|
+| **gateway-service** | Spring Cloud Gateway | `8080` | Point d'entrée unique, routage `/api/<service>/**` vers les microservices |
 | **user-service** | Spring Boot (Java 17) | `8083` | Comptes et profils (foyers, entreprises, collecteurs, centres), auth |
 | **collection-service** | Spring Boot (Java 17) | `8081` | Catalogue de matériaux, réservation et suivi des collectes |
 | **rewards-service** | Spring Boot (Java 17) | `8082` | Attribution et solde des points de récompense |
 | **analytics-service** | Python (FastAPI) | `8000` | **Service avancé** : statistiques, calculs, indicateurs de recyclage |
 
-> ℹ️ Les composants d'infrastructure (**API Gateway**, **Service Discovery**,
+### Endpoints de démonstration
+
+Chaque service expose `GET /hello` (renvoie `Hello from <service>`) et un endpoint
+de santé. Accessibles directement ou **via la gateway** :
+
+| Direct | Via la gateway (port 8080) |
+|---|---|
+| `http://localhost:8083/hello` | `http://localhost:8080/api/users/hello` |
+| `http://localhost:8081/hello` | `http://localhost:8080/api/collections/hello` |
+| `http://localhost:8082/hello` | `http://localhost:8080/api/rewards/hello` |
+| `http://localhost:8000/hello` | `http://localhost:8080/api/analytics/hello` |
+
+> ℹ️ Les composants d'infrastructure restants (**Service Discovery** / Eureka,
 > **Config Server**, **sécurité**) seront ajoutés après l'approbation du design en
-> session 4. Cette version contient uniquement les **squelettes des 4 services métier**.
+> session 4.
 
 ## 4. Technologies choisies
 
-- **Backend :** 3 microservices Spring Boot 3 (Java 17, Maven) + 1 service FastAPI (Python 3.12)
+- **Backend :** API Gateway (Spring Cloud Gateway) + 3 microservices Spring Boot 3 (Java 17, Maven) + 1 service FastAPI (Python 3.12)
 - **Frontend :** à confirmer (Angular / React) — voir `Frontend/`
 - **Communication :** REST (évolution possible vers messaging asynchrone)
 - **Conteneurisation :** Docker / Docker Compose
@@ -78,11 +92,13 @@ communication inter-services, conteneurs).
 ```
 recycling-marketplace/
 ├── Backend/
-│   ├── user-service/            # Spring Boot — comptes & profils
-│   ├── collection-service/      # Spring Boot — collectes & catalogue
-│   ├── rewards-service/         # Spring Boot — points de récompense
-│   ├── analytics-service/       # Python FastAPI — service avancé
-│   └── docker-compose.yml       # orchestration locale des 4 services
+│   ├── microservices/
+│   │   ├── gateway-service/     # Spring Cloud Gateway — point d'entrée (8080)
+│   │   ├── user-service/        # Spring Boot — comptes & profils (8083)
+│   │   ├── collection-service/  # Spring Boot — collectes & catalogue (8081)
+│   │   ├── rewards-service/     # Spring Boot — points de récompense (8082)
+│   │   └── analytics-service/   # Python FastAPI — service avancé (8000)
+│   └── docker-compose.yml       # orchestration locale (gateway + 4 services)
 ├── Frontend/                    # application cliente (à définir)
 ├── Documentation/
 │   ├── Presentation/            # support de la session 4
@@ -100,13 +116,14 @@ docker compose up --build
 
 ### Lancer un service individuellement
 ```bash
-# Services Spring Boot
-cd Backend/user-service       && mvn spring-boot:run
-cd Backend/collection-service && mvn spring-boot:run
-cd Backend/rewards-service    && mvn spring-boot:run
+# Services Spring Boot (dont la gateway)
+cd Backend/microservices/gateway-service    && mvn spring-boot:run
+cd Backend/microservices/user-service       && mvn spring-boot:run
+cd Backend/microservices/collection-service && mvn spring-boot:run
+cd Backend/microservices/rewards-service    && mvn spring-boot:run
 
 # Service analytique Python
-cd Backend/analytics-service
+cd Backend/microservices/analytics-service
 python -m venv .venv && . .venv/Scripts/activate   # Windows PowerShell
 pip install -r requirements.txt
 uvicorn app.main:app --reload
