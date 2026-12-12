@@ -1,0 +1,9 @@
+# Normalise les fins de ligne : évite les avertissements LF/CRLF sous Windows
+* text=auto eol=lf
+
+# Scripts qui doivent rester en LF
+*.sh text eol=lf
+
+# Fichiers Windows en CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
